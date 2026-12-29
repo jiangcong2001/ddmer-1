@@ -1,124 +1,98 @@
-import {
-  S3Client,
-  PutObjectCommand,
-  DeleteObjectCommand,
-  GetObjectCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-
-function getS3Client(): S3Client {
-  const accountId = process.env.R2_ACCOUNT_ID;
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
-
-  if (!accountId || !accessKeyId || !secretAccessKey) {
-    throw new Error("Missing R2 credentials");
-  }
-
-  return new S3Client({
-    region: "auto",
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-    credentials: {
-      accessKeyId,
-      secretAccessKey,
-    },
-  });
-}
-
-function getBucketName(): string {
-  return process.env.R2_BUCKET_NAME || "kirameku-files";
-}
+import { prisma } from "@/app/lib/prisma";
 
 /**
- * CORS 配置说明：
- * 请在 Cloudflare R2 控制台预设 CORS 规则，避免 Serverless 冷启动时重复配置。
- * 推荐设置：
- *   AllowedOrigins: ["*"]
- *   AllowedMethods: ["PUT", "POST", "GET", "DELETE", "HEAD"]
- *   AllowedHeaders: ["*"]
- *   MaxAgeSeconds: 3600
+ * 文件存储（数据库版）
+ *
+ * 原项目使用 Cloudflare R2 对象存储。R2 激活需要绑定银行卡，
+ * 因此这里改为把上传文件直接存入 Neon PostgreSQL 的 uploaded_file 表，
+ * 通过 /api/files/<key> 路由对外提供访问。接口与原 R2 版保持一致，
+ * 上层代码无需改动。免费额度内足够个人博客使用。
  */
+
+let tableReady: Promise<void> | null = null;
+
+async function ensureTable(): Promise<void> {
+  if (!tableReady) {
+    tableReady = prisma
+      .$executeRawUnsafe(
+        `CREATE TABLE IF NOT EXISTS uploaded_file (
+          key TEXT PRIMARY KEY,
+          content_type TEXT NOT NULL,
+          data BYTEA NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`
+      )
+      .then(() => undefined)
+      .catch((err) => {
+        tableReady = null;
+        throw err;
+      });
+  }
+  return tableReady;
+}
 
 export async function uploadFile(
   key: string,
   buffer: ArrayBuffer,
   contentType: string
 ): Promise<string> {
-  const client = getS3Client();
-  const bucket = getBucketName();
-
-  await client.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: Buffer.from(buffer),
-      ContentType: contentType,
-    })
-  );
-
+  await ensureTable();
+  const data = Buffer.from(buffer);
+  await prisma.$executeRaw`
+    INSERT INTO uploaded_file (key, content_type, data)
+    VALUES (${key}, ${contentType}, ${data})
+    ON CONFLICT (key) DO UPDATE
+      SET content_type = EXCLUDED.content_type,
+          data = EXCLUDED.data,
+          created_at = now()
+  `;
   return getFileUrl(key);
 }
 
 export async function deleteFile(key: string): Promise<void> {
-  const client = getS3Client();
-  const bucket = getBucketName();
-
   try {
-    await client.send(
-      new DeleteObjectCommand({
-        Bucket: bucket,
-        Key: key,
-      })
-    );
+    await ensureTable();
+    await prisma.$executeRaw`DELETE FROM uploaded_file WHERE key = ${key}`;
   } catch {
     // ignore
   }
 }
 
 export async function getFile(key: string): Promise<Buffer | null> {
-  const client = getS3Client();
-  const bucket = getBucketName();
+  const record = await getFileRecord(key);
+  return record ? record.data : null;
+}
 
+export async function getFileRecord(
+  key: string
+): Promise<{ contentType: string; data: Buffer } | null> {
   try {
-    const response = await client.send(
-      new GetObjectCommand({
-        Bucket: bucket,
-        Key: key,
-      })
-    );
-    if (!response.Body) return null;
-    const chunks: Buffer[] = [];
-    for await (const chunk of response.Body as any) {
-      chunks.push(Buffer.from(chunk));
-    }
-    return Buffer.concat(chunks);
+    await ensureTable();
+    const rows = await prisma.$queryRaw<
+      Array<{ content_type: string; data: Buffer | Uint8Array }>
+    >`SELECT content_type, data FROM uploaded_file WHERE key = ${key} LIMIT 1`;
+    if (!rows.length) return null;
+    return {
+      contentType: rows[0].content_type,
+      data: Buffer.from(rows[0].data),
+    };
   } catch {
     return null;
   }
 }
 
 export function getFileUrl(key: string): string {
-  const publicUrl = process.env.R2_PUBLIC_URL;
-  if (publicUrl) {
-    return `${publicUrl.replace(/\/$/, "")}/${key}`;
-  }
-  const accountId = process.env.R2_ACCOUNT_ID;
-  const bucket = getBucketName();
-  if (accountId) {
-    return `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key}`;
-  }
-  return `https://r2.cloudflarestorage.com/${bucket}/${key}`;
+  return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 export function cleanUrlPath(url: string): string {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(url, "http://localhost");
     let path = parsed.pathname;
-    const bucket = getBucketName();
-    if (path.startsWith(`/${bucket}/`)) {
-      path = path.slice(bucket.length + 2);
+    if (path.startsWith("/api/files/")) {
+      path = path.slice("/api/files/".length);
     }
-    return path.replace(/^\//, "");
+    return decodeURIComponent(path.replace(/^\//, ""));
   } catch {
     return url.replace(/^\//, "");
   }
@@ -126,16 +100,8 @@ export function cleanUrlPath(url: string): string {
 
 export function isR2Url(url: string): boolean {
   try {
-    const parsed = new URL(url);
-    const publicUrl = process.env.R2_PUBLIC_URL;
-    if (publicUrl) {
-      const publicHostname = new URL(publicUrl).hostname;
-      if (parsed.hostname === publicHostname) return true;
-    }
-    const accountId = process.env.R2_ACCOUNT_ID;
-    if (accountId && parsed.hostname === `${accountId}.r2.cloudflarestorage.com`) {
-      return true;
-    }
+    const parsed = new URL(url, "http://localhost");
+    if (parsed.pathname.startsWith("/api/files/")) return true;
     if (parsed.hostname.endsWith(".r2.cloudflarestorage.com")) return true;
     return false;
   } catch {
@@ -145,8 +111,8 @@ export function isR2Url(url: string): boolean {
 
 export function extractR2Urls(content: string): string[] {
   const urls: string[] = [];
-  const mdImg = /!\[.*?\]\((https?:\/\/[^\s)]+)\)/g;
-  const htmlImg = /<img[^>]+src=["'](https?:\/\/[^"']+)["']/g;
+  const mdImg = /!\[.*?\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g;
+  const htmlImg = /<img[^>]+src=["']((?:https?:\/\/|\/)[^"']+)["']/g;
   let m: RegExpExecArray | null;
   while ((m = mdImg.exec(content)) !== null) urls.push(m[1]);
   while ((m = htmlImg.exec(content)) !== null) urls.push(m[1]);
@@ -161,15 +127,11 @@ export function generateFileName(ext: string): string {
 
 export async function getPresignedUploadUrl(
   key: string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   contentType: string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   expiresIn: number = 300
 ): Promise<string> {
-  const client = getS3Client();
-  const bucket = getBucketName();
-  const command = new PutObjectCommand({
-    Bucket: bucket,
-    Key: key,
-    ContentType: contentType,
-  });
-  return getSignedUrl(client, command, { expiresIn });
+  // 数据库版存储没有预签名直传，改为 PUT 到本站 /api/files/<key>
+  return getFileUrl(key);
 }
