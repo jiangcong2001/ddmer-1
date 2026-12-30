@@ -27,6 +27,7 @@ import {
   Settings,
   Library,
   Bookmark,
+  Wand2,
 } from "lucide-react";
 
 const navLinks = [
@@ -37,6 +38,7 @@ const navLinks = [
   { href: "/photowall", label: "照片墙", icon: Camera },
   { href: "/music", label: "音乐", icon: Music },
   { href: "/bookmark", label: "收藏夹", icon: Bookmark },
+  { href: "/tools/parse", label: "解析工具", icon: Wand2 },
   { href: "/projects", label: "项目", icon: FolderGit2 },
   { href: "/friends", label: "友链", icon: Users },
   { href: "/timeline", label: "归档", icon: Clock },
