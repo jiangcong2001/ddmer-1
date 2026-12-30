@@ -98,7 +98,8 @@ export async function uploadFile(
         })
       );
       return getFileUrl(key);
-    } catch {
+    } catch (err) {
+      console.error('[B2 upload failed]', err);
       // B2 不可用时退回数据库，保证上传不中断
     }
   }
