@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
     return new Response("缺少 url_id 参数", { status: 400 });
   }
 
-  const meting = new Meting("netease");
+  const meting = new Meting(searchParams.get("source") === "kugou" ? "kugou" : "netease");
   meting.format(true);
 
   try {
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     const audioRes = await fetch(src, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        Referer: "https://music.163.com/",
+        Referer: searchParams.get("source") === "kugou" ? "https://www.kugou.com/" : "https://music.163.com/",
       },
     });
 

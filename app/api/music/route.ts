@@ -14,7 +14,7 @@ interface SongData {
   cover: string;
   src: string;
   lrcUrl: string;
-  type: "netease" | "local";
+  type: "netease" | "kugou" | "local";
   /** 网易云 url_id，用于流代理实时拉取 */
   url_id?: string;
   /** 网易云 lyric_id，用于歌词代理实时拉取 */
@@ -23,8 +23,8 @@ interface SongData {
   dbId?: number;
 }
 
-async function getNeteaseSongs(playlistId: string | null, songIds: string | null): Promise<SongData[]> {
-  const meting = new Meting("netease");
+async function getProviderSongs(provider: "netease" | "kugou", playlistId: string | null, songIds: string | null): Promise<SongData[]> {
+  const meting = new Meting(provider);
   meting.format(true);
 
   let tracks: { id: string; name: string; artist: string[]; pic_id: string; url_id: string; lyric_id: string }[] = [];
@@ -74,9 +74,9 @@ async function getNeteaseSongs(playlistId: string | null, songIds: string | null
         title: track.name || "未知歌曲",
         artist: Array.isArray(track.artist) ? track.artist.join(", ") : String(track.artist || "未知歌手"),
         cover,
-        src: src ? `/api/music/stream?url_id=${track.url_id}` : "",
-        lrcUrl: track.lyric_id ? `/api/music/lyrics?lyric_id=${track.lyric_id}` : "",
-        type: "netease" as const,
+        src: src ? `/api/music/stream?source=${provider}&url_id=${encodeURIComponent(track.url_id)}` : "",
+        lrcUrl: track.lyric_id ? `/api/music/lyrics?source=${provider}&lyric_id=${encodeURIComponent(track.lyric_id)}` : "",
+        type: provider,
         url_id: String(track.url_id),
         lyric_id: track.lyric_id ? String(track.lyric_id) : "",
       };
@@ -122,15 +122,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(songs);
     }
 
-    // 只获取网易云音乐
-    if (source === "netease") {
+    // 只获取指定平台音乐（netease / kugou）
+    if (source === "netease" || source === "kugou") {
       if (!playlistId && !songIds) {
         return NextResponse.json(
           { error: "需要提供 id (歌单ID) 或 ids (歌曲ID,逗号分隔)" },
           { status: 400 }
         );
       }
-      const songs = await getNeteaseSongs(playlistId, songIds);
+      const songs = await getProviderSongs(source, playlistId, songIds);
       return NextResponse.json(songs);
     }
 
@@ -141,17 +141,23 @@ export async function GET(req: NextRequest) {
     // 获取本地音乐
     localSongs = await getLocalSongs();
 
-    // 如果有网易云配置，也获取网易云音乐
     if (playlistId || songIds) {
       try {
-        neteaseSongs = await getNeteaseSongs(playlistId, songIds);
+        neteaseSongs = await getProviderSongs("netease", playlistId, songIds);
       } catch (e) {
         console.error("Netease fetch error:", e);
       }
     }
-
-    // 合并：本地音乐在前，网易云在后
-    const allSongs = [...localSongs, ...neteaseSongs];
+    let kugouSongs: SongData[] = [];
+    const kugouId = searchParams.get("kugou_id");
+    if (kugouId) {
+      try {
+        kugouSongs = await getProviderSongs("kugou", kugouId, null);
+      } catch (e) {
+        console.error("Kugou fetch error:", e);
+      }
+    }
+    const allSongs = [...localSongs, ...neteaseSongs, ...kugouSongs];
     return NextResponse.json(allSongs);
   } catch (err) {
     console.error("Music API error:", err);

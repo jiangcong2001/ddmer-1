@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
     return new Response("缺少 lyric_id 参数", { status: 400 });
   }
 
-  const meting = new Meting("netease");
+  const meting = new Meting(searchParams.get("source") === "kugou" ? "kugou" : "netease");
   meting.format(true);
 
   try {

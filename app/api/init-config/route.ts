@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
       { key: "defaultPostCover", value: "", description: "文章默认封面图（空则使用默认）" },
       { key: "photoWallImage", value: "", description: "照片墙预览图（空则使用默认）" },
       { key: "cloudMusicPlaylistId", value: "", description: "网易云音乐歌单ID" },
+      { key: "kugouPlaylistId", value: "", description: "酷狗音乐歌单ID（可选）" },
       { key: "cloudMusicIds", value: "[]", description: "网易云音乐歌曲ID数组（JSON）" },
       { key: "apiBaseUrl", value: "", description: "后端API地址（空则使用当前域名）" },
       { key: "social_github", value: "", description: "GitHub链接" },

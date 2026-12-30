@@ -30,7 +30,7 @@ function parseLrc(lrcText: string) {
 }
 
 type PlayMode = "loop" | "single" | "random";
-type SongType = "netease" | "local";
+type SongType = "netease" | "kugou" | "local";
 
 interface Song {
   id: string;
@@ -120,6 +120,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     try {
       // 优先从 API 获取动态配置，回退到静态 siteConfig
       let playlistId = siteConfig.cloudMusicPlaylistId;
+      let kugouPlaylistId = "";
       let musicIds: string[] = siteConfig.cloudMusicIds as string[];
       try {
         const configRes = await fetch("/api/site-config", { cache: "no-store" });
@@ -128,6 +129,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
           if (config.cloudMusicPlaylistId) {
             playlistId = config.cloudMusicPlaylistId;
           }
+          if (config.kugouPlaylistId) kugouPlaylistId = config.kugouPlaylistId;
           if (config.cloudMusicIds) {
             try {
               const parsed = JSON.parse(config.cloudMusicIds);
@@ -140,6 +142,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       let apiUrl = "/api/music";
       const params = new URLSearchParams();
       if (playlistId) params.set("id", playlistId);
+      if (kugouPlaylistId) params.set("kugou_id", kugouPlaylistId);
       else if (musicIds?.length > 0) params.set("ids", musicIds.join(","));
       // 始终附加时间戳，避免浏览器/CDN 缓存拿到旧的歌单
       params.set("_t", String(Date.now()));
