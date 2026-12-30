@@ -26,10 +26,7 @@ cover: "/images/2.webp"
 
 ## 相关链接
 
-- **原项目作者 GitHub：** [github.com/Xinghongia](https://github.com/Xinghongia)
-- **原项目主页：** [Starhiro の小站](https://hiromu.top)
-
-> 基于开源，致敬原创。
+- **博客：** [blog.jiangcong.dpdns.org](https://blog.jiangcong.dpdns.org)
 `;
 
 export default aboutRaw;
