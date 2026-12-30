@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/app/lib/prisma";
+
+export const dynamic = "force-dynamic";
+
+// 带密钥发文章接口：POST /api/cron/post，header x-cron-secret
+export async function POST(request: Request) {
+  try {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || request.headers.get("x-cron-secret") !== secret) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+    const body = await request.json();
+    const { title, content, description, cover, slug, tags } = body || {};
+    if (!title || !content) {
+      return NextResponse.json({ error: "缺少 title/content" }, { status: 400 });
+    }
+    const finalSlug = (slug || `post-${Date.now()}`).toString().trim();
+    const existing = await prisma.post.findUnique({ where: { slug: finalSlug } });
+    if (existing) {
+      return NextResponse.json({ ok: true, skipped: true, id: existing.id, slug: finalSlug });
+    }
+    const post = await prisma.post.create({
+      data: {
+        title: title.toString().trim(),
+        slug: finalSlug,
+        description: (description || "").toString(),
+        content: content.toString(),
+        cover: (cover || "").toString(),
+        status: "published",
+        word_count: content.toString().length,
+        reading_time: Math.max(1, Math.ceil(content.toString().length / 400)),
+        published_at: new Date(),
+      },
+    });
+    if (Array.isArray(tags)) {
+      for (const name of tags) {
+        const tagName = name.toString().trim();
+        if (!tagName) continue;
+        const tag = await prisma.tag.upsert({
+          where: { slug: tagName },
+          update: {},
+          create: { name: tagName, slug: tagName },
+        }).catch(() => null);
+        if (tag) {
+          await prisma.postTag.create({ data: { post_id: post.id, tag_id: tag.id } }).catch(() => null);
+        }
+      }
+    }
+    return NextResponse.json({ ok: true, id: post.id, slug: post.slug });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || "failed" }, { status: 500 });
+  }
+}
