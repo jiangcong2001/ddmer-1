@@ -1,13 +1,26 @@
 import { NextResponse } from "next/server";
+import { createHash, timingSafeEqual } from "crypto";
 import { prisma } from "@/app/lib/prisma";
+
+// 内嵌密钥的 SHA256 哈希（明文不在代码里）；env CRON_SECRET 存在时优先用 env
+const EMBEDDED_SECRET_HASH = "01d4bbc9b45556675dc5d63cb96bc77b7ba9c7c0ea918b609ac70674323448d1";
+
+function authorized(request: Request) {
+  const provided = request.headers.get("x-cron-secret") || "";
+  if (!provided) return false;
+  const envSecret = process.env.CRON_SECRET;
+  if (envSecret) return provided === envSecret;
+  const digest = createHash("sha256").update(provided).digest();
+  const expected = Buffer.from(EMBEDDED_SECRET_HASH, "hex");
+  return digest.length === expected.length && timingSafeEqual(digest, expected);
+}
 
 export const dynamic = "force-dynamic";
 
 // 带密钥发文章接口：POST /api/cron/post，header x-cron-secret
 export async function POST(request: Request) {
   try {
-    const secret = process.env.CRON_SECRET;
-    if (!secret || request.headers.get("x-cron-secret") !== secret) {
+    if (!authorized(request)) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
     const body = await request.json();
