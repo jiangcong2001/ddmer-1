@@ -38,6 +38,46 @@ function igMedia(item: any): Media {
   return { type: "image", url: img?.url || "", width: img?.width, height: img?.height };
 }
 
+
+async function parseInstagramEmbed(shortcode: string): Promise<Result | null> {
+  for (const kind of ["p", "reel"]) {
+    const r = await fetch(`https://www.instagram.com/${kind}/${shortcode}/embed/captioned/`, {
+      headers: { accept: "text/html", "user-agent": MOBILE_UA },
+      redirect: "manual",
+    });
+    if (!r.ok) continue;
+    const html = await r.text();
+    const m = html.match(/"init",\[\],\[(.*?)\]\],/s);
+    if (!m) continue;
+    try {
+      const payload = JSON.parse(`[${m[1]}]`);
+      let context = payload[0]?.contextJSON;
+      if (typeof context === "string") context = JSON.parse(context);
+      const node = context?.gql_data?.shortcode_media;
+      if (!node) continue;
+      const nodes = node.edge_sidecar_to_children?.edges?.map((e: any) => e.node) || [node];
+      const media: Media[] = nodes
+        .map((n: any) =>
+          n.video_url
+            ? { type: "video" as const, url: n.video_url, thumb: n.display_url, width: n.dimensions?.width, height: n.dimensions?.height }
+            : { type: "image" as const, url: n.display_url || n.display_src || "", width: n.dimensions?.width, height: n.dimensions?.height }
+        )
+        .filter((x: Media) => x.url);
+      if (!media.length) continue;
+      return {
+        platform: "Instagram",
+        title: "",
+        content: node.edge_media_to_caption?.edges?.[0]?.node?.text || "",
+        author: node.owner?.username || "",
+        media,
+      };
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 async function parseInstagram(url: string): Promise<Result> {
   const m = url.match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels)\/([A-Za-z0-9_-]+)/);
   if (!m) throw new Error("无法提取 Instagram 帖子 ID，请粘贴帖子/Reels 链接");
@@ -80,9 +120,11 @@ async function parseInstagram(url: string): Promise<Result> {
     body,
   });
   if (!r.ok) throw new Error(`Instagram 接口返回 ${r.status}，帖子可能私密或已删除`);
-  const payload: any = await r.json();
+  const payloadText = await r.text();
+  let payload: any;
+  try { payload = JSON.parse(payloadText); } catch { const fb = await parseInstagramEmbed(shortcode); if (fb) return fb; throw new Error("Instagram 接口暂时不可用，请稍后再试"); }
   const item = payload?.data?.xig_polaris_media?.if_not_gated_logged_out;
-  if (!item) throw new Error("未获取到帖子内容，帖子可能私密、已删除或需要登录");
+  if (!item) { const fb = await parseInstagramEmbed(shortcode); if (fb) return fb; throw new Error("未获取到帖子内容，帖子可能私密、已删除或需要登录"); }
 
   const items = Array.isArray(item.carousel_media) && item.carousel_media.length ? item.carousel_media : [item];
   const media = items.map(igMedia).filter((x: Media) => x.url);
