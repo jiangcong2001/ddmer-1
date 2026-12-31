@@ -1,0 +1,1 @@
+import{A as e}from"./index-BA-0sBhw.js";var t=()=>e.request(`get`,`/api/dashboard/stats`),n=()=>e.request(`get`,`/api/dashboard/welcome`);export{n,t};
