@@ -25,7 +25,7 @@ import {
   Menu,
   X,
   Settings,
-  Library,
+  Lock,
   Bookmark,
   Wand2,
 } from "lucide-react";
@@ -34,7 +34,7 @@ const navLinks = [
   { href: "/", label: "首页", icon: Home },
   { href: "/posts", label: "文章", icon: BookOpen },
   { href: "/moments", label: "说说", icon: MessageSquare },
-  { href: "/novel", label: "图书馆", icon: Library },
+  { href: "/node", label: "节点", icon: Lock },
   { href: "/photowall", label: "照片墙", icon: Camera },
   { href: "/music", label: "音乐", icon: Music },
   { href: "/bookmark", label: "收藏夹", icon: Bookmark },
