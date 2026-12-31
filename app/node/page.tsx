@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Lock, Copy, Check, Loader2 } from "lucide-react";
 
-type NodeInfo = { name: string; server: string; port: number; method: string; password: string; link: string };
+type NodeInfo = { name: string; server: string; port: number; protocol: string; uuid: string; path: string; sni: string; link: string };
 
 export default function NodePage() {
   const [password, setPassword] = useState("");
@@ -81,8 +81,10 @@ export default function NodePage() {
     ["备注", node.name],
     ["地址", node.server],
     ["端口", String(node.port)],
-    ["加密", node.method],
-    ["密码", node.password],
+    ["协议", node.protocol],
+    ["UUID", node.uuid],
+    ["路径", node.path],
+    ["SNI/Host", node.sni],
   ];
 
   return (
@@ -102,7 +104,7 @@ export default function NodePage() {
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-3 font-bold text-white transition hover:bg-violet-500"
         >
           {copied === "link" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-          {copied === "link" ? "已复制" : "一键复制 ss:// 链接"}
+          {copied === "link" ? "已复制" : "一键复制 vless:// 链接"}
         </button>
         <p className="mt-4 break-all text-xs opacity-50">{node.link}</p>
       </div>

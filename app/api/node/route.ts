@@ -3,7 +3,7 @@ import { pbkdf2Sync, createDecipheriv } from "crypto";
 
 // 节点信息以页面密码派生密钥 AES-256-GCM 加密存储，明文不在代码/仓库里；
 // 只有服务端用正确密码才能解密，错误密码返回 401 且不泄露任何节点信息。
-const BLOB = {"salt":"zqg7t9H4+cgPIQywdlzQ+A==","iv":"kHcS3SPvZPFqivn6","tag":"AxgY0DXuSQZkBWQkxnLWbg==","data":"YS29n4vREOwHEifb+9Isw8LjYmzZDWi2MQphC+mUdIWVM/tfD4Fe3yBMfEUM3XY0zxGLWe9CF5bkbaufwE5hRyirZFQWfsQd0DrAMoB/gPSOzu7vwNQALVbgHU7bt+MyI/O65VjuaGsMQJlnlsj5EqM8lreEaTdmbYpYLKIuwwkHrihTbgIEsmmCtiYH6tqqHKfbi/aAyHo7LZW4SLs6HAKJczP18KmiVeNVm2e6nlnEgrvxjESIyucVTIvPKeluw4sIMJd7PyX7xgraPEQxB5wwIiomyb1RKS3ep+2B0229+mZnl9dbbvAwO13h2/m8mHaE9SLJNdqMtiasupumnXYH1EnFAVx76ZHdhkRdx7d9tokjDSp3Pna+E8lQ9IBBv2emsJyqVU//MbwhSOuvaNYwlg=="};
+const BLOB = {"salt":"8LQ49PZPNPy+2CAev/RUAA==","iv":"+QkJ4gNnefuBP5QE","tag":"DMBxTeHTqhiYcawqdTzGHw==","data":"T0tLOydc1ckcX8G9a4sj7tQH/4EmTGMrxANJT0UGGkr2zk8JilXjHYXZOg7xHOuc5oMnoIXLLmmoWAR7WQfzupD2hHq67jHOqPl57VyOZ86Iqy32BLegcdW5mDBV/GJ9pLJ7Jp32Ki6pjF7Q1AkKVgP5kdBOo5Lvn/wZKnmUxpFcl++XVWZmmPMgI3C7qvyA90Jlg9u93nOySUHS1vJ4N27WjKULD2rGMG9PiBxa1y3ZXVt+d5e4MNeGQLJ1SReQ3KiVWn/pFHi87Jtsw6LHCJJIUURMmYvDr58JBzU0Ac9gXcPZfIWN/feGUE84cO7ws2Hda70AO54l/fow0t9qyKCMKxaRi0JqWQqhdRBPign0byvt0U4QMUJIGhzhlPzYT5zvYjLtiwgfrfojEu6TQieXshgZBlWqn3MezxkGcqLebVh9J0PSMpihALO5STtXHnLrgnssY1LvOfsN2MO/C2ESNfUJb600dFBpoHfNpgoeIdhEHbEdTblNmsQxUH9ud2Z7zUf5BQbEli2NiLop6ze00a1VgbMxo62UDA=="};
 
 export const dynamic = "force-dynamic";
 
